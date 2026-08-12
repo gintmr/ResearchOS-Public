@@ -1,0 +1,56 @@
+{
+  "name": "research-os-control-center",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:private": "RESEARCH_OS_PROFILE=private node scripts/dev.mjs",
+    "dev:public": "RESEARCH_OS_PROFILE=public node scripts/dev.mjs",
+    "dev:recording": "NEXT_PUBLIC_RESEARCH_OS_RECORDING=1 node scripts/dev.mjs",
+    "dev:web": "next dev --hostname 127.0.0.1",
+    "agent": "node scripts/research-agent.mjs",
+    "agent:deepseek": "node scripts/research-agent.mjs --provider deepseek",
+    "agent:bridge": "node scripts/local-agent-bridge.mjs",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "db:generate": "drizzle-kit generate",
+    "backup:private": "node scripts/backup-private-data.mjs --profile private",
+    "backup:public": "node scripts/backup-private-data.mjs --profile public",
+    "restore:private": "node scripts/restore-private-data.mjs --profile private",
+    "restore:public": "node scripts/restore-private-data.mjs --profile public",
+    "sync:github": "node scripts/sync-github.mjs",
+    "sync:private": "node scripts/sync-github.mjs --push --private-only",
+    "sync:public": "node scripts/sync-github.mjs --push --public-only"
+  },
+  "dependencies": {
+    "@gsap/react": "^2.1.2",
+    "drizzle-orm": "0.45.2",
+    "gsap": "^3.15.0",
+    "katex": "^0.18.3",
+    "next": "16.2.6",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-breaks": "^4.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.2.1",
+    "@types/node": "22.19.19",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "drizzle-kit": "0.31.10",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.2.6",
+    "tailwindcss": "4.2.1",
+    "typescript": "5.9.3"
+  },
+  "type": "module"
+}

@@ -1,0 +1,66 @@
+{
+  "publicBranch": "main",
+  "include": [
+    ".env.example",
+    ".gitignore",
+    "README.md",
+    "app",
+    "config/public-sync.json",
+    "data/public/state",
+    "db",
+    "demo",
+    "docs",
+    "drizzle",
+    "eslint.config.mjs",
+    "next.config.ts",
+    "package-lock.json",
+    "package.json",
+    "postcss.config.mjs",
+    "public",
+    "scripts",
+    "tests",
+    "tsconfig.json",
+    "lib"
+  ],
+  "excludePrefixes": [
+    ".git/",
+    ".next/",
+    "backups/",
+    "data/public/runtime/",
+    "data/public/uploads/",
+    "dist/",
+    "local-data/",
+    "node_modules/",
+    "outputs/",
+    "private-data/",
+    "work/"
+  ],
+  "excludeFiles": [
+    ".DS_Store",
+    "config/public-sync.private.json",
+    "docs/github-dual-repository.md",
+    "tests/rendered-html.test.mjs"
+  ],
+  "excludeSuffixes": [
+    ".db",
+    ".sqlite",
+    ".sqlite-shm",
+    ".sqlite-wal"
+  ],
+  "textExtensions": [
+    ".css",
+    ".html",
+    ".js",
+    ".json",
+    ".jsonc",
+    ".md",
+    ".mjs",
+    ".sql",
+    ".svg",
+    ".ts",
+    ".tsx",
+    ".txt",
+    ".yaml",
+    ".yml"
+  ]
+}
