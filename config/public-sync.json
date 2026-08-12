@@ -1,6 +1,7 @@
 {
   "publicBranch": "main",
   "include": [
+    ".github",
     ".env.example",
     ".gitignore",
     "README.md",
@@ -33,6 +34,7 @@
     "node_modules/",
     "outputs/",
     "private-data/",
+    "video/",
     "work/"
   ],
   "excludeFiles": [
@@ -42,10 +44,16 @@
     "tests/rendered-html.test.mjs"
   ],
   "excludeSuffixes": [
+    ".avi",
     ".db",
+    ".m4v",
+    ".mkv",
+    ".mov",
+    ".mp4",
     ".sqlite",
     ".sqlite-shm",
-    ".sqlite-wal"
+    ".sqlite-wal",
+    ".webm"
   ],
   "textExtensions": [
     ".css",

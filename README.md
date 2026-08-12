@@ -128,6 +128,8 @@ npm run dev:private
 
 > Research OS 当前仅面向本地单用户部署。SQLite 是本地运行数据库；可同步的 state 快照用于 GitHub 备份与跨设备恢复。
 
+The public profile restores the fictional **AuroraTrace** starter project from the versioned snapshot on its first launch. It contains no private research data. To rebuild that starter snapshot intentionally, run `npm run seed:public-demo`.
+
 ### AI 使用
 
 `npm run dev:private` 和 `npm run dev:public` 会同时启动网页与本地 Codex bridge。也可以直接在项目目录启动终端代理：
@@ -157,7 +159,7 @@ AI 写入采用“生成提案 → 校验 → 人工确认”的方式。请勿�
 同一个本地目录可以同步到私人仓库和经过过滤的公开仓库：
 
 ```bash
-# 完整源码 + 私人数据备份
+# 当前源码快照 + 私人数据备份（自动排除所有视频）
 npm run sync:private
 
 # 自动生成脱敏公开快照并推送
@@ -172,12 +174,28 @@ git commit -m "Describe the change"
 npm run sync:private && npm run sync:public
 ```
 
-不要直接把当前工作分支推送到公开仓库。`sync:public` 会在临时目录中执行白名单复制、私人数据剔除、隐私扫描和类型检查。
+不要直接把当前工作分支推送到任一远端。`sync:private` 会从当前已跟踪文件生成无视频快照；`sync:public` 会在临时目录中执行白名单复制、私人数据剔除、隐私扫描和类型检查。
+
+### GitHub Pages 只读 Demo
+
+公开仓库内置 GitHub Actions，可将公开示例发布为与本地站点同 UI 的只读 Demo。编辑、AI、新建、删除、导入与评论功能会被隐藏或禁用。
+
+1. 先运行 `npm run sync:public`。
+2. 打开公开仓库 **Settings → Pages**，将 Source 设为 **GitHub Actions**。
+3. 等待 `Deploy read-only demo to GitHub Pages` 工作流完成。
+4. 访问 `https://gintmr.github.io/ResearchOS-Public/`。
+
+本地验证静态 Demo：
+
+```bash
+npm run build:pages
+```
 
 ### 数据与安全
 
 - SQLite 实时数据库与上传目录默认不进入 Git。
-- 私人同步提交的是便携 state 备份，而不是运行中的数据库文件。
+- 私人同步提交的是当前源码与便携 state 备份的净化快照，而不是运行中的数据库文件或旧 Git 历史。
+- `video/` 目录以及常见视频扩展名在两个仓库中都会被排除。
 - 公开同步只包含公开白名单路径与公开示例数据。
 - GitHub 私人仓库不是端到端加密保险箱；密钥、口令、PHI 与未脱敏临床数据不得提交。
 
@@ -267,7 +285,7 @@ AI changes follow a proposal, validation, and human-review flow. Never place API
 From the same local working directory:
 
 ```bash
-npm run sync:private  # full source and private portable backup
+npm run sync:private  # current source snapshot + private backup; videos excluded
 npm run sync:public   # audited, filtered public snapshot
 ```
 
@@ -279,12 +297,23 @@ git commit -m "Describe the change"
 npm run sync:private && npm run sync:public
 ```
 
-Never push the canonical working branch directly to the public repository. The public sync command builds and audits an isolated snapshot first.
+Never push the canonical working branch directly to either remote. Private sync creates a video-free snapshot of the currently tracked files; public sync builds and audits a separately filtered snapshot.
+
+### Read-only GitHub Pages demo
+
+The public snapshot includes a GitHub Actions workflow that exports the same interface as a static, read-only demo. Editing, AI, creation, deletion, import, and comments are disabled.
+
+1. Run `npm run sync:public`.
+2. In the public repository, choose **Settings → Pages → Source: GitHub Actions**.
+3. Wait for `Deploy read-only demo to GitHub Pages`.
+4. Open `https://gintmr.github.io/ResearchOS-Public/`.
+
+Run `npm run build:pages` to verify the export locally.
 
 ### Privacy model
 
 - Runtime SQLite databases and uploads are excluded from Git.
-- Private sync stores a portable state backup in the private repository.
+- Private sync stores a sanitized current-source snapshot and portable state backup, without runtime databases, old Git history, or videos.
 - Public sync includes only allowlisted source paths and public example data.
 - A private GitHub repository is not end-to-end encrypted storage; do not commit credentials, PHI, or unredacted sensitive datasets.
 

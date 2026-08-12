@@ -128,7 +128,7 @@ export function ProjectHeaderView({ project, language, editable = false, onChang
     <div className="project-header-actions">
       {editable
         ? <><button onClick={onCancel}>{zh ? "取消" : "Cancel"}</button><button className="primary" onClick={onSave}>{zh ? "保存" : "Save"}</button></>
-        : <button className="project-header-edit" onClick={onStartEdit}>{zh ? "编辑项目信息" : "Edit project"}</button>}
+        : onStartEdit && <button className="project-header-edit" onClick={onStartEdit}>{zh ? "编辑项目信息" : "Edit project"}</button>}
     </div>
   </div>;
 }

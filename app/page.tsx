@@ -13,6 +13,7 @@ import type { PanelKind } from "./panel-prompts";
 import { requestResearchAssistant, type AiProvider } from "./research-assistant";
 import { RichText } from "./rich-text";
 import { EmojiPicker } from "./emoji-picker";
+import publicBackup from "../data/public/state/backup.json";
 
 gsap.registerPlugin(useGSAP);
 
@@ -447,6 +448,11 @@ function parseAssistantJson<T>(text: string) {
 }
 
 const recordingMode = process.env.NEXT_PUBLIC_RESEARCH_OS_RECORDING === "1";
+const readOnlyMode = process.env.NEXT_PUBLIC_RESEARCH_OS_READ_ONLY === "1";
+const staticWorkspaceMode = recordingMode || readOnlyMode;
+const assetBasePath = process.env.NEXT_PUBLIC_RESEARCH_OS_BASE_PATH ?? "";
+const assetUrl = (value: string) => `${assetBasePath}${value}`;
+const publicDemoProjects = (publicBackup.projects ?? []).map((entry) => ensureProjectV2(entry.document as unknown as Project));
 const recordingPlaceholder = ensureProjectV2({
   id: "recording-workspace",
   code: "DEMO",
@@ -478,9 +484,9 @@ const recordingPlaceholder = ensureProjectV2({
 });
 
 export default function Home() {
-  const [projectList, setProjectList] = useState<Project[]>([]);
-  const [activeId, setActiveId] = useState("");
-  const [projectsReady, setProjectsReady] = useState(recordingMode);
+  const [projectList, setProjectList] = useState<Project[]>(() => readOnlyMode ? publicDemoProjects : []);
+  const [activeId, setActiveId] = useState(() => readOnlyMode ? publicDemoProjects[0]?.id ?? "" : "");
+  const [projectsReady, setProjectsReady] = useState(staticWorkspaceMode);
   const [query, setQuery] = useState("");
   const [editTarget, setEditTarget] = useState<{ panel: PanelKind; title: string; mode: "ai" | "manual" } | null>(null);
   const [headerDraft, setHeaderDraft] = useState<Project | null>(null);
@@ -690,7 +696,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (recordingMode) return;
+    if (staticWorkspaceMode) return;
     let ignored = false;
     const localDeletedIds = readLocalProjectDeletions();
     const localTrash = readLocalProjectTrash();
@@ -882,6 +888,7 @@ export default function Home() {
         searchRef.current?.focus();
       }
       if (event.key.toLowerCase() === "n" && !isTyping && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        if (readOnlyMode) return;
         event.preventDefault();
         setNewProjectOpen(true);
       }
@@ -935,6 +942,7 @@ export default function Home() {
   };
 
   const startEdit = (label: string, value = "", mode: "ai" | "manual" = "manual") => {
+    if (readOnlyMode) return;
     void value;
     const panelMap: Record<string, PanelKind> = {
       "Project settings": "snapshot", "Project snapshot": "snapshot", "Dashboard layout": "snapshot",
@@ -947,7 +955,7 @@ export default function Home() {
   };
 
   const persistProject = async (nextProject: Project) => {
-    if (recordingMode) return false;
+    if (staticWorkspaceMode) return false;
     clearLocalProjectDeletion(nextProject.id);
     try {
       const response = await fetch("/api/projects", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nextProject) });
@@ -1246,6 +1254,7 @@ export default function Home() {
   };
 
   const handleDashboardPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (readOnlyMode) return;
     const target = event.target as HTMLElement;
     if (target.closest("button, input, textarea, select, .panel-editor, .comment-sidebar, .selection-comment-prompt")) return;
     const selection = window.getSelection();
@@ -1529,13 +1538,13 @@ export default function Home() {
 
   if (!projectsReady) {
     return <main className="research-os-boot" role="status" aria-live="polite">
-      <span className="research-os-boot-brand"><img src="/research-os-logo.svg" alt="" /><strong>esearchOS</strong></span>
+      <span className="research-os-boot-brand"><img src={assetUrl("/research-os-logo.svg")} alt="" /><strong>esearchOS</strong></span>
       <small>{language === "zh" ? "正在读取本地工作区…" : "Loading local workspace…"}</small>
     </main>;
   }
 
   return (
-    <div ref={appShellRef} className={`app-shell${sidebarMode === "compact" ? " sidebar-collapsed" : ""}${sidebarMode === "floating" ? " sidebar-floating" : ""}${commentsOpen ? " comments-open" : ""}`}>
+    <div ref={appShellRef} className={`app-shell${sidebarMode === "compact" ? " sidebar-collapsed" : ""}${sidebarMode === "floating" ? " sidebar-floating" : ""}${commentsOpen ? " comments-open" : ""}${readOnlyMode ? " read-only-demo" : ""}`}>
       <aside ref={sidebarRef} className="sidebar">
         {sidebarMode === "floating" ? (
           <div className="sidebar-float-switcher">
@@ -1553,13 +1562,13 @@ export default function Home() {
         ) : <>
         <div className="brand">
           <span className="brand-signature" aria-label="ResearchOS">
-            <span className="brand-mark" aria-hidden="true"><img src="/research-os-logo.svg" alt="" /></span>
+            <span className="brand-mark" aria-hidden="true"><img src={assetUrl("/research-os-logo.svg")} alt="" /></span>
             <strong className="brand-word" aria-hidden="true">esearchOS</strong>
           </span>
           <button className="sidebar-toggle" onClick={() => setSidebarMode((mode) => nextSidebarMode(mode))} aria-label={sidebarMode === "full" ? (language === "zh" ? "收窄项目栏" : "Narrow project sidebar") : (language === "zh" ? "切换为悬浮项目切换器" : "Use floating project switcher")} title={sidebarMode === "full" ? (language === "zh" ? "收窄项目栏" : "Narrow sidebar") : (language === "zh" ? "悬浮项目切换器" : "Floating project switcher")}>{sidebarMode === "full" ? "‹" : "◫"}</button>
         </div>
 
-        <button className="new-project" onClick={() => setNewProjectOpen(true)} aria-label={t("New project")} title={t("New project")}><span>＋</span><span className="new-project-label">{t("New project")}</span><kbd>N</kbd></button>
+        {!readOnlyMode && <button className="new-project" onClick={() => setNewProjectOpen(true)} aria-label={t("New project")} title={t("New project")}><span>＋</span><span className="new-project-label">{t("New project")}</span><kbd>N</kbd></button>}
 
         <div className="side-label"><span>{language === "zh" ? "项目" : "Projects"}</span><span>{projectList.length}</span></div>
         <nav className="project-list" aria-label="Projects">
@@ -1569,12 +1578,12 @@ export default function Home() {
                 <ProjectLogo project={item} />
                 <span className="project-copy"><strong>{item.name}</strong></span>
               </button>
-              <button className="project-delete" disabled={projectList.length <= 1} onClick={() => setDeleteTarget(item)} aria-label={`${language === "zh" ? "移入回收站" : "Move to trash"} ${item.name}`} title={projectList.length <= 1 ? (language === "zh" ? "至少保留一个活跃项目" : "Keep at least one active project") : (language === "zh" ? `将 ${item.name} 移入回收站` : `Move ${item.name} to trash`)}>⌫</button>
+              {!readOnlyMode && <button className="project-delete" disabled={projectList.length <= 1} onClick={() => setDeleteTarget(item)} aria-label={`${language === "zh" ? "移入回收站" : "Move to trash"} ${item.name}`} title={projectList.length <= 1 ? (language === "zh" ? "至少保留一个活跃项目" : "Keep at least one active project") : (language === "zh" ? `将 ${item.name} 移入回收站` : `Move ${item.name} to trash`)}>⌫</button>}
             </div>
           ))}
         </nav>
 
-        <div className="trash-sidebar-section"><button className={trashOpen ? "active" : ""} onClick={() => setTrashOpen(true)} aria-label={language === "zh" ? `打开回收站，共 ${trashProjects.length} 个项目` : `Open trash, ${trashProjects.length} projects`}><span aria-hidden="true">⌫</span><span className="trash-label">{language === "zh" ? "回收站" : "Trash"}</span><b>{trashProjects.length}</b></button></div>
+        {!readOnlyMode && <div className="trash-sidebar-section"><button className={trashOpen ? "active" : ""} onClick={() => setTrashOpen(true)} aria-label={language === "zh" ? `打开回收站，共 ${trashProjects.length} 个项目` : `Open trash, ${trashProjects.length} projects`}><span aria-hidden="true">⌫</span><span className="trash-label">{language === "zh" ? "回收站" : "Trash"}</span><b>{trashProjects.length}</b></button></div>}
         </>}
       </aside>
 
@@ -1594,10 +1603,10 @@ export default function Home() {
                 <span aria-hidden="true">文</span><b>{language === "zh" ? "中" : "EN"}</b>
               </button>
               <label className="font-switch" title={t("Font")}><span aria-hidden="true">Aa</span><select value={uiFont} onChange={(event) => setUiFont(event.target.value as UiFont)} aria-label={t("Font")}>{fontOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-              <label className="agent-switch" title={language === "zh" ? "AI 提供方" : "AI provider"}><span aria-hidden="true">✦</span><select value={aiProvider} onChange={(event) => setAiProvider(event.target.value as AiProvider)} aria-label={language === "zh" ? "AI 提供方" : "AI provider"}><option value="codex">Codex CLI</option><option value="deepseek">DeepSeek API</option></select></label>
+              {!readOnlyMode && <label className="agent-switch" title={language === "zh" ? "AI 提供方" : "AI provider"}><span aria-hidden="true">✦</span><select value={aiProvider} onChange={(event) => setAiProvider(event.target.value as AiProvider)} aria-label={language === "zh" ? "AI 提供方" : "AI provider"}><option value="codex">Codex CLI</option><option value="deepseek">DeepSeek API</option></select></label>}
             </div>
             {projectList.length > 0 && <>
-            <button className="ghost-button ask-button" onClick={() => { setAskOpen(true); setAskView("chat"); }}><span>✦</span> {t("Ask research")}</button>
+            {!readOnlyMode && <button className="ghost-button ask-button" onClick={() => { setAskOpen(true); setAskView("chat"); }}><span>✦</span> {t("Ask research")}</button>}
             <div className="export-wrap">
               <button className="ghost-button" aria-expanded={exportOpen} aria-haspopup="menu" onClick={() => setExportOpen((open) => !open)}><span>↓</span> {t("Export")}</button>
               {exportOpen && (
@@ -1612,12 +1621,12 @@ export default function Home() {
               )}
             </div>
             </>}
-            <button className="primary-button" onClick={() => { setImportOpen(true); setImportStage("input"); setImportCandidate(null); }}><span>⇧</span> {t("Import data")}</button>
+            {!readOnlyMode && <button className="primary-button" onClick={() => { setImportOpen(true); setImportStage("input"); setImportCandidate(null); }}><span>⇧</span> {t("Import data")}</button>}
           </div>
         </header>
 
         {projectList.length > 0 ? <>
-        <ProjectHeaderView project={headerDraft ?? project} language={language} editable={Boolean(headerDraft)} onChange={setHeaderDraft} onStartEdit={() => setHeaderDraft(structuredClone(project))} onCancel={() => setHeaderDraft(null)} onSave={saveHeaderEdits} />
+        <ProjectHeaderView project={headerDraft ?? project} language={language} editable={Boolean(headerDraft)} onChange={setHeaderDraft} onStartEdit={readOnlyMode ? undefined : () => setHeaderDraft(structuredClone(project))} onCancel={() => setHeaderDraft(null)} onSave={saveHeaderEdits} />
 
         <nav className="view-tabs" aria-label={language === "zh" ? "真实面板导航" : "Panel navigation"}>
           {[
@@ -1688,7 +1697,7 @@ export default function Home() {
           <div className="comment-highlight-layer" data-count={commentHighlightRects.length} aria-hidden="true">{commentHighlightRects.map((rect) => <span key={rect.id} className={`comment-highlight-rect${rect.draft ? " draft" : ""}`} style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />)}</div>
         </div>
         </> : <section className="recording-empty-state">
-          <img src="/research-os-logo.svg" alt="" />
+          <img src={assetUrl("/research-os-logo.svg")} alt="" />
           <span>{recordingMode ? (language === "zh" ? "隔离录屏工作区" : "ISOLATED RECORDING WORKSPACE") : (language === "zh" ? "本地工作区" : "LOCAL WORKSPACE")}</span>
           <h1>{recordingMode ? (language === "zh" ? "从一份 Markdown 开始" : "Start with one Markdown file") : (language === "zh" ? "还没有项目" : "No projects yet")}</h1>
           <p>{recordingMode ? (language === "zh" ? "当前页面不会读取或写入正式项目数据库。导入虚构案例，完整演示 ResearchOS 的项目初始化流程。" : "This page neither reads nor writes the production project database. Import a fictional case to demonstrate the complete ResearchOS initialization flow.") : (language === "zh" ? "新建项目，或导入已有的 ResearchOS Markdown 文件。" : "Create a project or import an existing ResearchOS Markdown file.")}</p>

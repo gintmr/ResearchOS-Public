@@ -37,6 +37,17 @@ next-env.d.ts
 /outputs/
 /work/
 
+# Local video workspaces, dependencies, audio and rendered media.
+# Video assets are intentionally excluded from both private and public repos.
+/video/
+**/video/
+*.avi
+*.m4v
+*.mkv
+*.mov
+*.mp4
+*.webm
+
 # Live SQLite databases and uploaded files. Portable snapshots under
 # private-data/state or data/public/state can be committed intentionally.
 /private-data/runtime/

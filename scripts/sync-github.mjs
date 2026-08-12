@@ -38,6 +38,7 @@ const publicFallbacks = {
   });`,
   STATS_MIGRATION: "    stats: project.stats,",
 };
+const videoExtensions = new Set([".avi", ".m4v", ".mkv", ".mov", ".mp4", ".webm"]);
 
 function slash(value) {
   return value.split(path.sep).join("/");
@@ -54,6 +55,11 @@ function excluded(file) {
     || config.excludeFiles.includes(basename)
     || config.excludePrefixes.some((prefix) => rel === prefix.slice(0, -1) || rel.startsWith(prefix))
     || config.excludeSuffixes.some((suffix) => rel.endsWith(suffix));
+}
+
+function isVideoPath(file) {
+  const rel = slash(file).toLowerCase();
+  return rel.split("/").includes("video") || videoExtensions.has(path.extname(rel));
 }
 
 async function collect(file, output = []) {
@@ -116,6 +122,33 @@ async function copyPublicSnapshot(destination) {
   return files.length;
 }
 
+async function copyPrivateSnapshot(destination) {
+  const { stdout } = await git(["ls-files", "-z"]);
+  const files = stdout.split("\0").filter(Boolean);
+  let copied = 0;
+  let skippedVideos = 0;
+  for (const rel of files) {
+    if (isVideoPath(rel)) {
+      skippedVideos += 1;
+      continue;
+    }
+    const source = path.join(root, rel);
+    const target = path.join(destination, rel);
+    try {
+      const info = await stat(source);
+      if (!info.isFile()) continue;
+      await mkdir(path.dirname(target), { recursive: true });
+      await cp(source, target);
+      copied += 1;
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
+  const leaked = (await walk(destination)).map((file) => relativeTo(destination, file)).filter(isVideoPath);
+  if (leaked.length) throw new Error(`Private snapshot contains video files:\n${leaked.map((item) => `  - ${item}`).join("\n")}`);
+  process.stdout.write(`Private snapshot ready: ${copied} files; ${skippedVideos} tracked video files omitted.\n`);
+}
+
 async function walk(directory, output = []) {
   for (const name of await readdir(directory)) {
     if (name === ".git") continue;
@@ -161,6 +194,10 @@ async function verifyPublicTypes(directory) {
 
 async function git(args, cwd = root, options = {}) {
   return execFileAsync("git", args, { cwd, maxBuffer: 4_000_000, ...options });
+}
+
+async function gitWithProgress(args, cwd = root) {
+  await run("git", ["-c", "progress.delay=0", ...args], cwd);
 }
 
 async function run(command, args, cwd = root) {
@@ -210,12 +247,30 @@ async function preparePublicDirectory(destination) {
   process.stdout.write(`Public snapshot audit passed: ${count} source files; private data removed automatically.\n`);
 }
 
+async function resetCloneWorktree(directory) {
+  for (const entry of await readdir(directory)) {
+    if (entry !== ".git") await rm(path.join(directory, entry), { recursive: true, force: true });
+  }
+}
+
+async function commitAndPushSnapshot(directory, message, branch, label) {
+  await git(["add", "-A"], directory);
+  if (!(await git(["status", "--porcelain"], directory)).stdout.trim()) {
+    process.stdout.write(`${label} snapshot is unchanged.\n`);
+    return;
+  }
+  await git(["-c", "user.name=Research OS Sync", "-c", "user.email=research-os@local", "commit", "-m", message], directory);
+  await gitWithProgress(["push", "--progress", "origin", `HEAD:${branch}`], directory);
+  process.stdout.write(`Synced ${label}/${branch}.\n`);
+}
+
 if (!push) {
-  if (privateOnly) process.stdout.write("Private-only dry run: no public snapshot is needed.\n");
-  else {
-    const auditRoot = await mkdtemp(path.join(os.tmpdir(), "research-os-public-audit-"));
-    try { await preparePublicDirectory(auditRoot); }
-    finally { await rm(auditRoot, { recursive: true, force: true }); }
+  const auditRoot = await mkdtemp(path.join(os.tmpdir(), privateOnly ? "research-os-private-audit-" : "research-os-public-audit-"));
+  try {
+    if (privateOnly) await copyPrivateSnapshot(auditRoot);
+    else await preparePublicDirectory(auditRoot);
+  } finally {
+    await rm(auditRoot, { recursive: true, force: true });
   }
   process.stdout.write("Dry run only. Use npm run sync:private or npm run sync:public to push one repository.\n");
   process.exit(0);
@@ -239,25 +294,23 @@ if (!privateOnly) {
 }
 
 let publicTemp;
+let privateTemp;
 try {
   if (publicUrl) {
     publicTemp = await mkdtemp(path.join(os.tmpdir(), "research-os-public-"));
     await git(["clone", "--quiet", publicUrl, publicTemp]);
-    for (const entry of await readdir(publicTemp)) {
-      if (entry !== ".git") await rm(path.join(publicTemp, entry), { recursive: true, force: true });
-    }
+    await resetCloneWorktree(publicTemp);
     await preparePublicDirectory(publicTemp);
-    await git(["add", "-A"], publicTemp);
-    if ((await git(["status", "--porcelain"], publicTemp)).stdout.trim()) {
-      await git(["-c", "user.name=Research OS Sync", "-c", "user.email=research-os@local", "commit", "-m", "Sync public Research OS snapshot"], publicTemp);
-      await git(["push", "origin", `HEAD:${config.publicBranch}`], publicTemp);
-      process.stdout.write(`Synced public/${config.publicBranch}.\n`);
-    } else process.stdout.write("Public snapshot is unchanged.\n");
+    await commitAndPushSnapshot(publicTemp, "Sync public Research OS snapshot", config.publicBranch, "public");
   }
   if (privateUrl) {
-    await git(["push", privateUrl, `HEAD:${config.publicBranch}`]);
-    process.stdout.write(`Synced private/${config.publicBranch}.\n`);
+    privateTemp = await mkdtemp(path.join(os.tmpdir(), "research-os-private-"));
+    await git(["clone", "--quiet", privateUrl, privateTemp]);
+    await resetCloneWorktree(privateTemp);
+    await copyPrivateSnapshot(privateTemp);
+    await commitAndPushSnapshot(privateTemp, "Sync private Research OS snapshot", config.publicBranch, "private");
   }
 } finally {
   if (publicTemp) await rm(publicTemp, { recursive: true, force: true });
+  if (privateTemp) await rm(privateTemp, { recursive: true, force: true });
 }

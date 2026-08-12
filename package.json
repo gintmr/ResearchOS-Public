@@ -15,6 +15,7 @@
     "agent:deepseek": "node scripts/research-agent.mjs --provider deepseek",
     "agent:bridge": "node scripts/local-agent-bridge.mjs",
     "build": "next build",
+    "build:pages": "node scripts/build-pages.mjs",
     "start": "next start --hostname 127.0.0.1",
     "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
@@ -23,6 +24,7 @@
     "backup:public": "node scripts/backup-private-data.mjs --profile public",
     "restore:private": "node scripts/restore-private-data.mjs --profile private",
     "restore:public": "node scripts/restore-private-data.mjs --profile public",
+    "seed:public-demo": "node --experimental-strip-types scripts/seed-public-demo.mjs",
     "sync:github": "node scripts/sync-github.mjs",
     "sync:private": "node scripts/sync-github.mjs --push --private-only",
     "sync:public": "node scripts/sync-github.mjs --push --public-only"

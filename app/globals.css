@@ -5047,3 +5047,16 @@ html[data-theme="dark"] .dashboard > .experiment-panel > .panel-head h2::before 
     transition: none !important;
   }
 }
+.read-only-demo :is(
+  .panel-mode-switch,
+  .journal-mode-switch,
+  .journal-undo-controls,
+  .editor-history-controls,
+  .experiment-drag-handle,
+  .experiment-hide-table,
+  .selection-comment-prompt,
+  .comment-sidebar,
+  .comment-highlight-layer
+) { display: none !important; }
+
+.read-only-demo [contenteditable="true"] { pointer-events: none; }

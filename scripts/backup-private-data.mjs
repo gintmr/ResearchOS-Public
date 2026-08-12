@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { DatabaseSync } from "node:sqlite";
@@ -44,6 +44,18 @@ database.exec(`CREATE TABLE IF NOT EXISTS project_documents (
 const projectRows = database.prepare("SELECT id, content, updated_at FROM project_documents ORDER BY id").all();
 const deletionRows = database.prepare("SELECT id, deleted_at FROM project_deletions ORDER BY id").all();
 database.close();
+
+if (profile === "public" && projectRows.length === 0 && deletionRows.length === 0) {
+  try {
+    const existing = JSON.parse(await readFile(path.join(destination, "backup.json"), "utf8"));
+    if (existing.format === "RESEARCH_OS_LOCAL_BACKUP_V2" && existing.profile === "public" && existing.projects?.length) {
+      process.stdout.write(`Public runtime is uninitialized; keeping the versioned ${existing.projects.length}-project starter snapshot.\n`);
+      process.exit(0);
+    }
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+}
 
 const projects = projectRows.map((row) => ({
   id: row.id,
