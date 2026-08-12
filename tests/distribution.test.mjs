@@ -26,3 +26,9 @@ test("GitHub Pages exports the public demo in read-only mode", async () => {
   assert.match(workflow, /gintmr\/ResearchOS-Public/);
   assert.match(workflow, /actions\/deploy-pages@v4/);
 });
+
+test("the npm lockfile contains Linux Pages build optional dependencies", async () => {
+  const lock = JSON.parse(await read("package-lock.json"));
+  assert.ok(lock.packages["node_modules/@emnapi/core"]);
+  assert.ok(lock.packages["node_modules/@emnapi/runtime"]);
+});
